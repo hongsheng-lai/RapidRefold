@@ -44,7 +44,7 @@ OBJS = $(BUILD)/mfe_incremental.o
 # Targets
 .PHONY: all setup test clean distclean check_vrna
 
-all: check_vrna $(BUILD)/rapidrefold $(BUILD)/test_mfe
+all: check_vrna $(BUILD)/rapidrefold $(BUILD)/fulltopk_experiment $(BUILD)/test_mfe
 
 check_vrna:
 	@if [ ! -f $(VRNA_LIB) ]; then \
@@ -108,6 +108,9 @@ $(BUILD)/mfe_incremental.o: src/mfe_incremental.c src/mfe_incremental.h | $(BUIL
 # ---- Executables ----
 
 $(BUILD)/rapidrefold: tools/rapidrefold.c $(OBJS) | $(BUILD)
+	$(CC) $(CFLAGS) $(INCLUDES) -I src -o $@ $< $(OBJS) $(LDLIBS)
+
+$(BUILD)/fulltopk_experiment: tools/incremental_fulltopk_experiment.c $(OBJS) | $(BUILD)
 	$(CC) $(CFLAGS) $(INCLUDES) -I src -o $@ $< $(OBJS) $(LDLIBS)
 
 $(BUILD)/test_mfe: tests/test_incremental_mfe.c $(OBJS) | $(BUILD)

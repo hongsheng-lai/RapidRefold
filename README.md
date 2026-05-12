@@ -14,6 +14,8 @@ depending on sequence length and optimization mode.
   and top-K heuristic (faster, >92% structural accuracy)
 - **Binary cache:** fold once, refold many mutations instantly
 - **Parallel execution:** distribute mutations across threads
+- **Saturation mutagenesis experiment:** systematic benchmark comparing exact
+  vs heuristic across K=1,5,10 with structural accuracy metrics
 - **Cross-platform:** Linux and macOS
 
 ## Quick Start
@@ -32,6 +34,9 @@ make            # Build RapidRefold
 
 # Refold under multiple mutations from a file
 ./build/rapidrefold fold my_cache.bin -M mutations.txt -j 4 -o results.csv
+
+# Run the saturation mutagenesis experiment (paper benchmark)
+./build/fulltopk_experiment examples/sample.fa -o experiment_results.csv
 ```
 
 ## Installation
@@ -150,6 +155,45 @@ pos,orig,new,method,mfe,structure,time_ms
 | `mfe` | Minimum free energy (kcal/mol) |
 | `structure` | Predicted secondary structure (dot-bracket) |
 | `time_ms` | Wall-clock time for this mutation (milliseconds) |
+
+### `fulltopk_experiment` — Saturation mutagenesis benchmark
+
+The main experiment tool for the paper. Performs saturation mutagenesis on
+input sequences: for every position, tests all 3 possible single-nucleotide
+substitutions. Compares exact incremental MFE (ground truth) against the
+full top-K heuristic at K=1, K=5, K=10.
+
+```
+fulltopk_experiment input.fa [options]
+```
+
+| Flag | Description |
+|------|-------------|
+| `-o FILE` | Output CSV (default: stdout) |
+| `-s PCT` | Stratified sample of positions (1-100%, default: 100) |
+| `-h` | Show help |
+
+**Output CSV columns:**
+`seq_id, length, pos, orig, new, method, mfe, time_ms, mfe_diff, sensitivity, ppv, f1`
+
+**Methods reported:**
+- `initial_fold` — baseline MFE fold timing (median of 3 repeats)
+- `topk_cache_KN` — time to build top-K cache for K=N
+- `gt_mfe` — ground-truth exact incremental MFE
+- `topk_full_KN` — full top-K heuristic result with K=N
+
+**Examples:**
+```bash
+# Full saturation mutagenesis
+./build/fulltopk_experiment sequences.fa -o results.csv
+
+# 10% stratified sampling (faster for long sequences)
+./build/fulltopk_experiment sequences.fa -s 10 -o results.csv
+```
+
+The output provides per-mutation structural accuracy (sensitivity, PPV, F1)
+comparing each top-K prediction against the exact ground truth, enabling
+systematic evaluation of the accuracy-speed tradeoff across K values.
 
 ## Performance
 
