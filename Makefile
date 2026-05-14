@@ -86,7 +86,12 @@ setup:
 	  echo "  Extracting dlib dependency..."; \
 	  tar -xjf extern/ViennaRNA/src/dlib-20.0.tar.bz2 -C extern/ViennaRNA/src/; \
 	fi
-	cd extern/ViennaRNA && autoreconf -i 2>/dev/null || true
+	@if ! autoconf --version 2>/dev/null | head -1 | awk '{split($$NF,v,"."); exit (v[1]>2||(v[1]==2&&v[2]>=71))?0:1}'; then \
+	  echo "  Adding AC_C__GENERIC stub for autoconf < 2.71..."; \
+	  printf 'dnl AC_C__GENERIC stub for autoconf < 2.71\nAC_DEFUN([AC_C__GENERIC], [])\n' \
+	    > extern/ViennaRNA/m4/ac_c__generic.m4; \
+	fi
+	cd extern/ViennaRNA && autoreconf -fi 2>/dev/null || true
 	@echo "  Patching compiler compatibility..."
 	@sed -i.bak 's|double NAN = 1.0/0.0 - 1.0/0.0;|double NAN = __builtin_nan("");|' \
 	  extern/ViennaRNA/src/cephes/const.c 2>/dev/null || true
