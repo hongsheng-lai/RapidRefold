@@ -47,6 +47,7 @@ make            # Build RapidRefold
 - GNU Make
 - Git (for submodule)
 - Autotools (automake, autoconf, libtool) — needed to build ViennaRNA
+- `xxd` — needed to generate hex template files for ViennaRNA
 
 On macOS:
 ```bash
@@ -56,7 +57,12 @@ brew install automake autoconf libtool
 
 On Ubuntu/Debian:
 ```bash
-sudo apt-get install build-essential autoconf automake libtool
+sudo apt-get install build-essential autoconf automake libtool xxd
+```
+
+On Fedora/RHEL:
+```bash
+sudo dnf install autoconf automake libtool gcc gcc-c++ vim-common
 ```
 
 ### Building
@@ -247,6 +253,27 @@ Runs:
 - Exhaustive 100bp test (300 mutations, exact match)
 - Top-K accuracy evaluation (300 mutations, reports match %)
 - Composable flag combination tests (7 combinations)
+
+## ViennaRNA Submodule Modifications
+
+During `make setup`, the build applies the following patch to the ViennaRNA
+source tree (`extern/ViennaRNA/src/cephes/const.c`):
+
+| Original | Patched |
+|----------|---------|
+| `double NAN = 1.0/0.0 - 1.0/0.0;` | `double NAN = __builtin_nan("");` |
+| `double INFINITY = 1.0/0.0;` | `double INFINITY = __builtin_inf();` |
+
+**Why:** The original cephes code computes NAN and INFINITY via floating-point
+division-by-zero arithmetic. Modern compilers (GCC and Clang) on both Linux and
+macOS treat this as undefined behavior under strict optimization, producing
+warnings or incorrect constant folding. The patch replaces these with compiler
+builtins that are well-defined on all platforms.
+
+Additionally, the build only compiles the ViennaRNA library (`src/ViennaRNA/`)
+rather than the full project (which includes CLI tools requiring `gengetopt`).
+This reduces build dependencies and avoids failures on systems without
+`gengetopt` installed.
 
 ## License
 

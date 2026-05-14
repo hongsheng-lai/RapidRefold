@@ -59,6 +59,24 @@ check_vrna:
 # ---- Setup: initialize submodule and build ViennaRNA ----
 
 setup:
+	@echo "=== Checking build prerequisites ==="
+	@missing=""; \
+	command -v autoconf  >/dev/null 2>&1 || missing="$$missing autoconf"; \
+	command -v automake  >/dev/null 2>&1 || missing="$$missing automake"; \
+	(command -v libtoolize >/dev/null 2>&1 || command -v glibtoolize >/dev/null 2>&1) || missing="$$missing libtool"; \
+	command -v $(CC)     >/dev/null 2>&1 || missing="$$missing cc"; \
+	command -v xxd       >/dev/null 2>&1 || missing="$$missing xxd"; \
+	if [ -n "$$missing" ]; then \
+	  echo ""; \
+	  echo "Error: missing required tools:$$missing"; \
+	  echo ""; \
+	  echo "Install them with:"; \
+	  echo "  Ubuntu/Debian : sudo apt-get install autoconf automake libtool build-essential xxd"; \
+	  echo "  Fedora/RHEL   : sudo dnf install autoconf automake libtool gcc gcc-c++ vim-common"; \
+	  echo "  macOS         : brew install autoconf automake libtool"; \
+	  echo ""; \
+	  exit 1; \
+	fi
 	@echo "=== Initializing ViennaRNA submodule ==="
 	git submodule update --init --recursive
 	@echo ""
@@ -69,7 +87,7 @@ setup:
 	  tar -xjf extern/ViennaRNA/src/dlib-20.0.tar.bz2 -C extern/ViennaRNA/src/; \
 	fi
 	cd extern/ViennaRNA && autoreconf -i 2>/dev/null || true
-	@echo "  Patching macOS compatibility..."
+	@echo "  Patching compiler compatibility..."
 	@sed -i.bak 's|double NAN = 1.0/0.0 - 1.0/0.0;|double NAN = __builtin_nan("");|' \
 	  extern/ViennaRNA/src/cephes/const.c 2>/dev/null || true
 	@sed -i.bak 's|double INFINITY = 1.0/0.0;|double INFINITY = __builtin_inf();|' \
@@ -82,16 +100,17 @@ setup:
 	              --without-doc --without-tutorial --without-check \
 	              --without-forester --without-cluster --without-kinwalker \
 	              --without-json --without-cla \
-	              --disable-shared --enable-static \
+	              --disable-shared --enable-static --disable-lto \
 	              CFLAGS="-O2" 2>&1 | tail -5
 	@echo ""
-	@echo "=== Compiling ViennaRNA (this may take a few minutes) ==="
-	$(MAKE) -C extern/ViennaRNA -j$$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4) 2>&1 | tail -5
+	@echo "=== Compiling ViennaRNA library (this may take a few minutes) ==="
+	$(MAKE) -C extern/ViennaRNA/src/ViennaRNA -j$$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4) 2>&1 | tail -5
 	@echo ""
 	@if [ -f $(VRNA_LIB) ]; then \
 	  echo "=== ViennaRNA built successfully ==="; \
 	else \
-	  echo "Error: ViennaRNA build failed"; \
+	  echo "Error: ViennaRNA build failed. Run the following for full output:"; \
+	  echo "  make -C extern/ViennaRNA/src/ViennaRNA"; \
 	  exit 1; \
 	fi
 
